@@ -1,0 +1,287 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>這餐誰請客：</title>
+    <style>
+        /* 針對手機瀏覽器優化，防止縮放與長按彈出選單 */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        :root {
+            --bg-primary: #d0e7f9;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: var(--bg-primary);
+            font-family: -apple-system, "Microsoft JhengHei", sans-serif;
+            transition: background-color 0.5s ease;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* 右上角切換按鈕 */
+        .color-controls {
+            position: absolute;
+            top: 20px;
+            right: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 100;
+        }
+
+        .color-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 3px solid white;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            font-size: 14px;
+            background: white;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            margin-top: 0;
+            margin-bottom: 30px;
+            color: #5a5a5a;
+            letter-spacing: 4px;
+            font-weight: bold;
+        }
+
+        /* 轉盤外圍燈泡容器 */
+        .wheel-outer {
+            position: relative;
+            width: 340px;
+            height: 340px;
+            background: #fffdf0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 12px 35px rgba(0,0,0,0.2);
+            border: 12px solid #fdf5e6;
+        }
+
+        /* 模擬燈泡 */
+        .light {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #fff9c4;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #fff176;
+        }
+
+        /* 指針與中心點 */
+        .pointer-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            pointer-events: none;
+        }
+
+        .pointer-arrow {
+            position: absolute;
+            top: -125px; /* 修正指針位置 */
+            left: -15px;
+            width: 30px;
+            height: 35px;
+            background: #a1c4fd;
+            clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+            border: 2px solid white;
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.2));
+        }
+
+        .center-circle {
+            width: 54px;
+            height: 54px;
+            background: white;
+            border-radius: 50%;
+            border: 4px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #999;
+            text-align: center;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* 實際旋轉的畫布 */
+        #wheel-canvas {
+            width: 290px;
+            height: 290px;
+            border-radius: 50%;
+            transition: transform 4s cubic-bezier(0.2, 0, 0.2, 1);
+            display: block;
+            border: 4px solid white;
+        }
+
+        /* 開始按鈕 */
+        #spin-btn {
+            margin-top: 45px;
+            padding: 16px 70px;
+            font-size: 1.5rem;
+            background: #a1c4fd;
+            color: white;
+            border: 4px solid white;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(161, 196, 253, 0.5);
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        #spin-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 4px 10px rgba(161, 196, 253, 0.5);
+        }
+
+        #spin-btn:disabled {
+            background: #d1d1d1;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="color-controls">
+        <button class="color-btn" style="color: #888;" onclick="changeBg('#d0e7f9')">原</button>
+        <button class="color-btn" style="background: #FFB7B2; color: white; border-color: #fff;" onclick="changeBg('#FFB7B2')">粉</button>
+        <button class="color-btn" style="background: #C7E9B0; color: white; border-color: #fff;" onclick="changeBg('#C7E9B0')">綠</button>
+        <button class="color-btn" style="background: #fff9c4; color: #888; border-color: #fff;" onclick="changeBg('#fff9c4')">黃</button>
+    </div>
+
+    <h1>這餐誰請客：</h1>
+
+    <div class="wheel-outer" id="lights-wrapper">
+        <div class="pointer-container">
+            <div class="pointer-arrow"></div>
+            <div class="center-circle">WHO<br>TREATS</div>
+        </div>
+        <canvas id="wheel-canvas" width="600" height="600"></canvas>
+    </div>
+
+    <button id="spin-btn">開始轉動！</button>
+
+    <script>
+        const names = ["濬瑋", "彥豪", "庭維"];
+        const colors = ["#ffccbc", "#fff59d", "#c8e6c9"];
+        const canvas = document.getElementById('wheel-canvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spin-btn');
+        const lightsWrapper = document.getElementById('lights-wrapper');
+
+        let currentRotation = 0;
+        let isSpinning = false;
+
+        // 動態生成 24 顆小燈泡
+        function createLights() {
+            for (let i = 0; i < 24; i++) {
+                const light = document.createElement('div');
+                light.className = 'light';
+                const angle = (i * 15) * (Math.PI / 180);
+                const radius = 162; 
+                const x = 170 + radius * Math.cos(angle) - 5;
+                const y = 170 + radius * Math.sin(angle) - 5;
+                light.style.left = x + 'px';
+                light.style.top = y + 'px';
+                lightsWrapper.appendChild(light);
+            }
+        }
+
+        // 繪製轉盤圖形
+        function drawWheel() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2;
+            const arcSize = (2 * Math.PI) / names.length;
+
+            // 調整初始繪製角度，讓文字水平感更好
+            const angleOffset = -Math.PI / 2 - (arcSize / 2);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            names.forEach((name, i) => {
+                const angle = angleOffset + (i * arcSize);
+                
+                // 畫扇形
+                ctx.beginPath();
+                ctx.fillStyle = colors[i];
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + arcSize);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(255,255,255,0.8)";
+                ctx.lineWidth = 6;
+                ctx.stroke();
+
+                // 畫文字
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#555";
+                // 手機端使用較大字體
+                ctx.font = "bold 52px 'Microsoft JhengHei', sans-serif";
+                ctx.fillText(name, radius - 60, 20);
+                ctx.restore();
+            });
+        }
+
+        // 執行旋轉
+        function spin() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            // 旋轉 5~10 圈 + 隨機角度
+            const randomExtra = Math.floor(Math.random() * 360);
+            const totalDegrees = 2160 + randomExtra; 
+            currentRotation += totalDegrees;
+            
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(() => {
+                isSpinning = false;
+                spinBtn.disabled = false;
+            }, 4100);
+        }
+
+        function changeBg(color) {
+            document.body.style.backgroundColor = color;
+        }
+
+        // 確保在頁面載入後執行
+        window.onload = () => {
+            createLights();
+            drawWheel();
+        };
+
+        spinBtn.addEventListener('click', spin);
+    </script>
+</body>
+</html>
